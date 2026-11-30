@@ -1,35 +1,31 @@
 # device_xiaomi_pudding-kernel
 
 Kernel prebuilts for the **Xiaomi 17** (`pudding`, Snapdragon 8 Elite Gen 5 / SM8850, platform
-`canoe`), used by the `pudding` device tree:
-- the GKI kernel and its 103 GKI modules, **built from source** (Android Common Kernel, see
-  [GKI kernel](#gki-kernel-built-from-source));
-- device trees and the vendor modules, taken from the stock firmware, except `arm_smmu.ko`
-  (built from source, see [arm_smmu](#arm_smmu-built-from-source)).
+`canoe`), used by the `pudding` device tree. This branch carries **Linux 6.18**:
+- the GKI kernel, its GKI modules and all vendor modules, **built from source** in one build
+  (see [Kernel and modules](#kernel-and-modules-built-from-source));
+- the device trees (DTB/DTBO), taken from the stock firmware.
 
 ## Source firmware
-The device trees and vendor modules are taken unmodified from the official Xiaomi fastboot ROM
-**HyperOS OS3.0.335.0.XPCEUXM** (EEA global, build 20260929):
+The device trees and the stock module placement (`stock/`) are taken unmodified from the
+official Xiaomi fastboot ROM **HyperOS OS3.0.335.0.XPCEUXM** (EEA global, build 20260929):
 
 `pudding_eea_global_images_OS3.0.335.0.XPCEUXM_20260929.0000.00_17.0_eea_af0aef5577.tgz`
 (sha256 `cc9129729b64e46cfc245c4dc20d8ec25887feae7bc61e89b256393fa7124fa8`)
 
-Its kernel is `6.12.69-android16-6-gc8366273ff73-ab15162216-4k`, Google's GKI build of
-[ACK](https://android.googlesource.com/kernel/common) tag `android16-6.12-2026-03_r7`
-(`c8366273ff73f3794018cd64ea13cbd6f5f5286a`). The kernel here is built from the newer ACK release
-`android16-6.12-2026-09_r18` of the same KMI generation; the stock vendor modules load unchanged
-(every symbol they import exists with the same CRC), except `arm_smmu.ko`, which is built from
-source.
+Its kernel is `6.12.69-android16-6-gc8366273ff73-ab15162216-4k`. The stock vendor modules are
+built against that kernel and do not load on 6.18; none of them is used here.
 
 ## Contents
 | Path | From | Notes |
 |---|---|---|
-| `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.12.92-android16-6-gea16424de190-4k` |
+| `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.18.32-android17-5-g74349981a1db-4k` |
 | `dtb/NN_dtbdump_<model>.dtb` | `vendor_boot.img` | The 12 DTBs of the stock blob, one file each; `BOARD_PREBUILT_DTBIMAGE_DIR` concatenates them in name order, which gives the stock blob byte for byte |
 | `dtbo.img` | `dtbo.img` | DT table only (2 entries); AVB footer and padding removed |
-| `vendor_ramdisk/` | `vendor_boot.img` ramdisk `lib/modules` | 462 modules; `modules.load` (first stage), `modules.load.recovery`, `modules.blocklist`; `arm_smmu.ko` is built from source |
-| `vendor_dlkm/` | `vendor_dlkm` partition `lib/modules` | 403 modules; `modules.load`, `modules.blocklist`, `system_dlkm.modules.blocklist` |
-| `system_dlkm/` | Built from source; `modules.load` from the `system_dlkm` partition | 103 GKI modules, signed by the same build as `kernel` |
+| `vendor_ramdisk/` | Built from source, placed by `generate-modules.py` | First stage and recovery modules; `modules.load`, `modules.load.recovery`, `modules.blocklist` |
+| `vendor_dlkm/` | Built from source, placed by `generate-modules.py` | `modules.load`, `modules.blocklist`, `system_dlkm.modules.blocklist` |
+| `system_dlkm/` | Built from source | The GKI modules of the build's `system_dlkm` image, with its `modules.load` |
+| `stock/` | `vendor_boot.img` ramdisk, `vendor_dlkm` partition | Names of the stock modules (`modules.txt`) and the stock load lists and blocklists, input of `generate-modules.py` |
 | `kernel-headers/` | Kernel sources, see below | Installed kernel UAPI headers for the Qualcomm HALs built from source |
 
 Generated files (`modules.dep`, `modules.alias`, `modules.softdep`, …) are not stored; the
@@ -53,70 +49,76 @@ KERNEL_PREBUILT_DIR := device/xiaomi/pudding-kernel
 PRODUCT_COPY_FILES += device/xiaomi/pudding-kernel/kernel:kernel
 ```
 
-The stock vendor modules are built against the GKI KMI of `android16-6.12-2026-03_r7`; `kernel` and
-`system_dlkm/` must come from the **same** build (see below).
+`kernel` and all `*.ko` must come from the **same** build (see below).
 
-## GKI kernel (built from source)
-`kernel` and `system_dlkm/*.ko` are a plain GKI build (`gki_defconfig`, no changes) of
-[kernel/common](https://android.googlesource.com/kernel/common) tag
-`android16-6.12-2026-09_r18` (`ea16424de190`), the newest android16-6.12 release.
+## Kernel and modules (built from source)
+Sources:
 
-Before moving to another tag, check that every symbol the stock vendor modules import
-(`modprobe --dump-modversions`) is in the new `kernel_aarch64_Module.symvers` with the same CRC.
+| Path in the kernel platform | Repository | Branch |
+|---|---|---|
+| `common` | [android_kernel_common](https://github.com/xiaomi17-pudding-dev/android_kernel_common) | `pudding/android17-6.18` (`74349981a1db`) |
+| `vendor/qcom/sm8850` | [android_kernel_qcom_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850) | `pudding/android17-6.18-xiaomi` (`3675738f2b5f`) |
+| `vendor/qcom/sm8850-modules` | [android_kernel_qcom_sm8850-modules](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850-modules) | `pudding/android17-6.18-xiaomi` (`d8ab107b60f9`) |
+| `vendor/qcom/sm8850-devicetrees` | [LineageOS/android_kernel_qcom_sm8850-devicetrees](https://github.com/LineageOS/android_kernel_qcom_sm8850-devicetrees) | `lineage-24.0` (`297ae98`) |
+
+`android_kernel_common` is ACK tag `android17-6.18-2026-09_r16` (`f9eb3c39baea`) with one fix
+on top (`iommu/of`: stop parsing `iommu-addresses` when the translation fails; the CDSP
+FastRPC region of the stock device tree otherwise crashes the kernel). The two SM8850 forks
+are the LineageOS SM8850 kernel repositories (CodeLinaro `KERNEL.PLATFORM.5.0`) ported to
+android17-6.18, with the Xiaomi drivers of pudding on top.
+The Kleaf target is `//vendor/qcom/sm8850:pudding_perf_dist`.
 
 In a LineageOS or PixelOS tree the Kleaf kernel platform comes from the manifest snippet
-`snippets/kernel-6.12.xml` (`kernel/platform/kernel-6.12`). Pin `kernel/common` to the tag in a
-local manifest:
+`snippets/kernel-6.18.xml` (`kernel/platform/kernel-6.18`). A local manifest adds the rest
+(`pudding` is the remote of the local manifests in
+[local_manifests_pudding](https://github.com/xiaomi17-pudding-dev/local_manifests_pudding);
+the LineageOS remote is `github` in LineageOS and `lineageos` in PixelOS):
 
 ```xml
 <manifest>
-  <include name="manifests/snippets/kernel-6.12.xml" />
-  <extend-project name="kernel/common" path="kernel/platform/kernel-6.12/common"
-                  revision="refs/tags/android16-6.12-2026-09_r18" />
+  <include name="manifests/snippets/kernel-6.18.xml" />
+  <remove-project name="kernel/common" path="kernel/platform/kernel-6.18/common" />
+  <project path="kernel/platform/kernel-6.18/common"
+           name="android_kernel_common" remote="pudding" revision="pudding/android17-6.18" />
+  <!-- the kernel-6.18 snippet has no mkbootimg; the Qualcomm boot image rules need it -->
+  <project path="kernel/platform/kernel-6.18/tools/mkbootimg" name="platform/system/tools/mkbootimg"
+           revision="2405c2f60447a01a9e5a34a6fcd10fa826efa7d8" upstream="main-kernel-2026" remote="aosp" />
+  <project path="kernel/platform/kernel-6.18/vendor/qcom/sm8850"
+           name="android_kernel_qcom_sm8850" remote="pudding" revision="pudding/android17-6.18-xiaomi" />
+  <project path="kernel/platform/kernel-6.18/vendor/qcom/sm8850-modules"
+           name="android_kernel_qcom_sm8850-modules" remote="pudding" revision="pudding/android17-6.18-xiaomi" />
+  <project path="kernel/platform/kernel-6.18/vendor/qcom/sm8850-devicetrees"
+           name="LineageOS/android_kernel_qcom_sm8850-devicetrees" remote="lineageos" revision="lineage-24.0" />
 </manifest>
 ```
 
-Then build (from the top of the Android tree) and copy:
+Then build (from the top of the Android tree) and lay out the modules:
 
 ```bash
-python3 vendor/lineage/build/tools/kernel_kleaf_manifest.py 6.12 > /tmp/kernel-manifest.xml
-cd kernel/platform/kernel-6.12
-tools/bazel run --repo_manifest="$PWD:/tmp/kernel-manifest.xml" --config=stamp \
-    //common:kernel_aarch64_dist -- --destdir=/tmp/gki-dist
-cp /tmp/gki-dist/Image <this repo>/kernel
-for ko in <this repo>/system_dlkm/*.ko; do cp "/tmp/gki-dist/${ko##*/}" "$ko"; done
-```
-
-The build signs the modules with a key it generates, and the kernel only trusts that key, so
-always copy `Image` and all modules of one build together. Two builds differ only in that key:
-the module contents are identical without their signature.
-
-## arm_smmu (built from source)
-`vendor_ramdisk/arm_smmu.ko` (the Qualcomm ARM SMMU driver, first stage) is built from
-[LineageOS/android_kernel_qcom_sm8850](https://github.com/LineageOS/android_kernel_qcom_sm8850)
-`lineage-24.0` (`557159b6a0d0`, CLO `KERNEL.PLATFORM.5.0.r1-19800`), target `canoe_perf`, against the
-GKI kernel of this repo.
-
-The stock module also contains the NVIDIA Tegra SMMU implementation (`nvidia_smmu_*`), which
-imports `tegra_mc_probe_device` and `devm_tegra_memory_controller_get` from the kernel. ACK
-changed the CRCs of both symbols in `android16-6.12-2026-06`, so the stock module no longer
-loads on newer kernels and the device does not boot. The module built here is the same driver
-without the Tegra part (`CONFIG_ARM_SMMU_NVIDIA` is off for `canoe`): apart from the 11
-`nvidia_smmu_*` functions it defines the same functions as the stock module, has the same
-dependencies (`qcom_iommu_util`, `iommu-logger`, `qcom-scm`) and exports no symbols.
-
-Build (in a tree with the kernel platform and the three LineageOS `kernel/qcom/sm8850*` repos at
-`kernel/platform/kernel-6.12/vendor/qcom/`, as `vendor/lineage/build/tasks/kernel.mk` uses them):
-
-```bash
-cd kernel/platform/kernel-6.12
+python3 vendor/lineage/build/tools/kernel_kleaf_manifest.py 6.18 > /tmp/kernel-manifest.xml
+cd kernel/platform/kernel-6.18
 tools/bazel run --cpu=arm64 --repo_manifest="$PWD:/tmp/kernel-manifest.xml" --config=stamp \
     --//build/kernel/kleaf:allow_ddk_unsafe_headers \
-    //vendor/qcom/sm8850:canoe_perf_dist -- --destdir=/tmp/canoe-dist
-cp /tmp/canoe-dist/arm_smmu.ko <this repo>/vendor_ramdisk/arm_smmu.ko
+    //vendor/qcom/sm8850:pudding_perf_dist -- --destdir=/tmp/pudding-dist
+cp /tmp/pudding-dist/Image <this repo>/kernel
+<this repo>/generate-modules.py /tmp/pudding-dist
 ```
 
-`extract-files.sh` keeps it (`SOURCE_BUILT_MODULES`).
+`generate-modules.py` (needs `modinfo` and `fsck.erofs`) fills `vendor_ramdisk/`,
+`vendor_dlkm/` and `system_dlkm/` and prints a report:
+- every stock module that is built goes where stock has it, in the stock load order
+  (`stock/`); stock modules that are not built are left out of the lists and reported
+  (HyperOS performance and telemetry modules, drivers of chips pudding does not have);
+- modules that only this build has are placed next to their users and loaded as
+  dependencies;
+- GKI modules come from the build's `system_dlkm` image; `zram` and `zsmalloc`, which stock
+  loads from its own `vendor_dlkm` build, are loaded from `system_dlkm` (and no longer
+  blocklisted there);
+- the script stops on a module whose dependencies are not in reach (first stage: only
+  `vendor_ramdisk`).
+
+The build signs the GKI modules with a key it generates, and the kernel only trusts that key,
+so always copy `Image` and all modules of one build together.
 
 ## Kernel headers
 The Qualcomm HALs that LineageOS builds from source include kernel UAPI headers of the
@@ -124,27 +126,25 @@ Qualcomm drivers (for example `display/media/mmm_color_fmt.h`, `audio/linux/msm_
 LineageOS generates them with `make headers_install` in `TARGET_KERNEL_SOURCE`;
 `kernel-headers/Makefile` provides that target and copies the installed headers.
 
-The headers were installed with the kernel's own `scripts/headers_install.sh`, in this
-order (later sources replace earlier files of the same name):
-
-| Source | Revision | Part |
-|---|---|---|
-| [kernel/common](https://android.googlesource.com/kernel/common) | `android16-6.12-2026-03_r7` (`c8366273ff73`), the source of the stock GKI kernel | `make ARCH=arm64 headers_install` (980 files) |
-| [android_kernel_xiaomi_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_xiaomi_sm8850) | `popsicle-w-oss` (`45705be1220b`), Xiaomi's msm kernel | `include/uapi` (19 files) |
-| [LineageOS/android_kernel_qcom_sm8850-modules](https://github.com/LineageOS/android_kernel_qcom_sm8850-modules) | `lineage-24.0` (`f2ecb6a09ea5`) | every `*/include/uapi` directory (61 files) |
-
-To regenerate (from the three trees above):
+They are the UAPI headers of the same build: `pudding_perf_kernel-uapi-headers.tar.gz` of the
+dist (`common` and `vendor/qcom/sm8850`), then every `*/include/uapi` directory of
+`vendor/qcom/sm8850-modules`, installed with the kernel's own `scripts/headers_install.sh`
+(later files replace earlier ones of the same name):
 
 ```bash
-make -C common ARCH=arm64 O=$OUT headers_install
-cd $OUT
-for d in msm-kernel/include/uapi $(find modules -type d -path '*/include/uapi' | sort); do
+cd kernel/platform/kernel-6.18
+mkdir -p /tmp/headers/scripts
+gcc -O2 -o /tmp/headers/scripts/unifdef common/scripts/unifdef.c
+tar -C /tmp/headers -xzf /tmp/pudding-dist/pudding_perf_kernel-uapi-headers.tar.gz
+cd vendor/qcom/sm8850-modules
+for d in $(find . -type d -path '*/include/uapi' -not -path './.git/*' | sort); do
   (cd "$d" && find . -name '*.h') | while read -r f; do
-    mkdir -p "usr/include/$(dirname "$f")"
-    sh common/scripts/headers_install.sh "$d/$f" "usr/include/$f"
+    mkdir -p "/tmp/headers/usr/include/$(dirname "$f")"
+    objtree=/tmp/headers sh ../../../common/scripts/headers_install.sh "$d/$f" "/tmp/headers/usr/include/$f"
   done
 done
-cp -a usr/include/. kernel-headers/   # keep kernel-headers/Makefile
+find <this repo>/kernel-headers -mindepth 1 ! -name Makefile -delete
+cp -a /tmp/headers/usr/include/. <this repo>/kernel-headers/
 ```
 
 The LineageOS rule only tracks `Makefile`, `include/` and `arch/` of `TARGET_KERNEL_SOURCE`,
@@ -153,23 +153,21 @@ so after updating the headers remove
 them regenerated.
 
 ## Updating to a new firmware
-`extract-files.sh` recreates `dtb/`, `dtbo.img`, `vendor_ramdisk/` and `vendor_dlkm/` from an
-unpacked fastboot ROM: `vendor_boot.img` and `dtbo.img` anywhere below the dump, the
-`vendor_dlkm` partition extracted as `<dump>/vendor_dlkm` (`lpunpack` for `super.img`,
-`fsck.erofs --extract` for the partition). Run it from the synced Android tree (it uses AOSP
+`extract-files.sh` recreates `dtb/`, `dtbo.img` and `stock/` from an unpacked fastboot ROM:
+`vendor_boot.img` and `dtbo.img` anywhere below the dump, the `vendor_dlkm` partition
+extracted as `<dump>/vendor_dlkm` (`lpunpack` for `super.img`, `fsck.erofs --extract` for
+the partition). Run it from the synced Android tree (it uses AOSP
 `system/tools/mkbootimg/unpack_bootimg.py`; needs `python3`, `lz4` and `cpio`):
 
 ```bash
 cd device/xiaomi/pudding-kernel
 ./extract-files.sh <dump>
-git status   # review: dtb/, dtbo.img and the module directories
+git status   # review: dtb/, dtbo.img and stock/
 ```
 
-Then update the firmware name and checksum in this README. If the stock kernel version changed,
-rebuild `kernel` and `system_dlkm/` from the new tag (see above; the vendor modules need that
-KMI) and take `system_dlkm/modules.load` from the new `system_dlkm` partition; update the
-kernel headers if needed.
+Then run `generate-modules.py` again on the current kernel build and update the firmware
+name and checksum in this README.
 
 ## License
-The kernel and GKI modules are GPL-2.0 (ACK). Vendor modules are distributed as shipped by
-Xiaomi in the firmware above.
+The kernel and all modules are GPL-2.0 (sources above). `generate-modules.py` and
+`extract-files.sh` are Apache-2.0.

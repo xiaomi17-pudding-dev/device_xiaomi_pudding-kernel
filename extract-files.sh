@@ -8,11 +8,10 @@
 #   dtb/NN_dtbdump_*.dtb     the DTBs of vendor_boot.img, one file each (the build
 #                            concatenates them again in name order)
 #   dtbo.img                 dtbo.img without its AVB footer and padding
-#   vendor_ramdisk/          vendor_boot.img ramdisk modules and load lists
-#   vendor_dlkm/             vendor_dlkm partition modules and load lists
-# kernel and system_dlkm/ are built from source (see README.md) and kernel-headers/ is
-# not part of the firmware: all three are left untouched. The vendor modules listed in
-# SOURCE_BUILT_MODULES are built from source too and are kept as they are.
+#   stock/vendor_ramdisk/    names of the vendor_boot.img ramdisk modules, its load lists
+#   stock/vendor_dlkm/       names of the vendor_dlkm partition modules, its load lists
+# The kernel and all modules are built from source (see README.md): the module
+# directories are generated from a kernel build and stock/ by generate-modules.py.
 #
 # Usage: ./extract-files.sh <dump>
 #   <dump> holds vendor_boot.img and dtbo.img (anywhere below it) and the extracted
@@ -112,41 +111,28 @@ open(sys.argv[2], 'wb').write(data[:total_size])
 EOF
 echo "  - dtbo.img"
 
-### Kernel modules
-# Vendor modules built from source (see README.md): kept instead of the stock file
-SOURCE_BUILT_MODULES=(
-    vendor_ramdisk/arm_smmu.ko
-)
-
-copy_modules() {
-    local src="${1}" dst="${MY_DIR}/${2}" module
+### Stock module placement: module names and load lists, read by generate-modules.py
+stock_lists() {
+    local src="${1}" part="${2}" dst="${MY_DIR}/stock/${2}" list
     shift 2
-    mkdir "${TMP_DIR}/keep"
-    for module in "${SOURCE_BUILT_MODULES[@]}"; do
-        if [ "${module%%/*}" = "${dst##*/}" ]; then
-            cp "${MY_DIR}/${module}" "${TMP_DIR}/keep/"
-        fi
-    done
     rm -rf "${dst}"
-    mkdir "${dst}"
-    find "${src}" -name '*.ko' -type f -exec cp {} "${dst}/" \;
-    cp -a "${TMP_DIR}/keep/." "${dst}/"
-    rm -rf "${TMP_DIR}/keep"
+    mkdir -p "${dst}"
+    find "${src}" -name '*.ko' -type f -printf '%f\n' | LC_ALL=C sort > "${dst}/modules.txt"
     for list in "$@"; do
         cp "${src}/${list}" "${dst}/"
     done
-    echo "  - ${dst##*/}/: $(find "${dst}" -name '*.ko' | wc -l) modules, $*"
+    echo "  - stock/${part}/: $(wc -l < "${dst}/modules.txt") module names, $*"
 }
 
 # vendor_boot ramdisk (first stage and recovery)
 mkdir "${TMP_DIR}/vendor_ramdisk"
 lz4 -dc "${TMP_DIR}/vendor_boot/vendor_ramdisk00" | \
     (cd "${TMP_DIR}/vendor_ramdisk" && cpio -idm --quiet)
-copy_modules "${TMP_DIR}/vendor_ramdisk/lib/modules" vendor_ramdisk \
+stock_lists "${TMP_DIR}/vendor_ramdisk/lib/modules" vendor_ramdisk \
     modules.load modules.load.recovery modules.blocklist
 
 # vendor_dlkm
-copy_modules "${DUMP}/vendor_dlkm/lib/modules" vendor_dlkm \
+stock_lists "${DUMP}/vendor_dlkm/lib/modules" vendor_dlkm \
     modules.load modules.blocklist system_dlkm.modules.blocklist
 
-echo "Done."
+echo "Done. Regenerate the module directories with ./generate-modules.py <dist>."

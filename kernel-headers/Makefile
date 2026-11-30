@@ -5,7 +5,7 @@
 # headers with "make headers_install" in TARGET_KERNEL_SOURCE; this copies them.
 
 VERSION = 6
-PATCHLEVEL = 12
+PATCHLEVEL = 18
 
 headers_install:
 	@mkdir -p $(O)/usr/include
