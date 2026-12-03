@@ -17,6 +17,8 @@ and filled with the modules of a kernel build (the dist directory of
   - a module that only the build has is placed where its users are
     (vendor_ramdisk if a vendor_ramdisk module depends on it, else vendor_dlkm),
     not listed (modprobe loads it as a dependency), and reported;
+  - a vendor_dlkm module may use a vendor_ramdisk module only if first stage
+    loads it (vendor_ramdisk modules.load); otherwise vendor_dlkm gets a copy;
   - system_dlkm gets the modules of the GKI system_dlkm image of the build,
     with its load list. A GKI module that stock loads from vendor_dlkm (stock
     ships its own build there, e.g. zram) is loaded from system_dlkm instead and
@@ -24,7 +26,8 @@ and filled with the modules of a kernel build (the dist directory of
     GKI copies where stock has them (first stage and recovery cannot load
     from system_dlkm).
 Dependencies are checked: every vendor_ramdisk module must find its
-dependencies in vendor_ramdisk; vendor_dlkm may also use system_dlkm.
+dependencies in vendor_ramdisk; vendor_dlkm may also use system_dlkm and the
+vendor_ramdisk modules that first stage loads.
 
 Usage: ./generate-modules.py <dist>
 Needs modinfo (kmod) and fsck.erofs (erofs-utils).
@@ -41,7 +44,7 @@ STOCK = os.path.join(MY_DIR, 'stock')
 # stock name -> name in the build (None: built into another module)
 RENAMES = {
     'sc96281_charger.ko': 'sc96281_comp.ko',
-    'mca_voter.ko': None,  # part of mca_common.ko
+    'mca_voter.ko': 'mca_common.ko',  # same source (mca_voter.c), other module name
 }
 
 LISTS = {
@@ -121,8 +124,21 @@ def main():
     rep.append('## GKI modules that stock loads from vendor_dlkm, loaded from system_dlkm')
     rep.append(' '.join(sorted(gki_moved)) or '(none)')
 
-    # dependency closure
     deps = {k: depends(p) for k, p in built.items()}
+
+    # modules loaded by first stage (normal boot: the load list and its dependencies), the only
+    # vendor_ramdisk modules vendor_dlkm can use
+    first_stage = set()
+    todo = [built_for(os.path.basename(ln.strip()))
+            for ln in open(os.path.join(STOCK, 'vendor_ramdisk', 'modules.load')) if ln.strip()]
+    while todo:
+        m = todo.pop()
+        if m is None or m in first_stage:
+            continue
+        first_stage.add(m)
+        todo += [by_norm.get(norm(d), d) for d in deps.get(m, [])]
+
+    # dependency closure
     pulled = {}
     unresolved = []
     changed = True
@@ -134,7 +150,7 @@ def main():
                     d = by_norm.get(norm(d), d)
                     if d in sets[part]:
                         continue
-                    if part == 'vendor_dlkm' and (d in gki or d in sets['vendor_ramdisk']):
+                    if part == 'vendor_dlkm' and (d in gki or d in first_stage):
                         continue
                     if d not in built:
                         unresolved.append(f'{part}/{m} needs {d}')
