@@ -58,7 +58,7 @@ Sources:
 |---|---|---|
 | `common` | [android_kernel_common](https://github.com/xiaomi17-pudding-dev/android_kernel_common) | `pudding/android17-6.18` (`74349981a1db`) |
 | `vendor/qcom/sm8850` | [android_kernel_qcom_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850) | `pudding/android17-6.18-xiaomi` (`3675738f2b5f`) |
-| `vendor/qcom/sm8850-modules` | [android_kernel_qcom_sm8850-modules](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850-modules) | `pudding/android17-6.18-xiaomi` (`d8ab107b60f9`) |
+| `vendor/qcom/sm8850-modules` | [android_kernel_qcom_sm8850-modules](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850-modules) | `pudding/android17-6.18-xiaomi` (`8dc28712e307`) |
 | `vendor/qcom/sm8850-devicetrees` | [LineageOS/android_kernel_qcom_sm8850-devicetrees](https://github.com/LineageOS/android_kernel_qcom_sm8850-devicetrees) | `lineage-24.0` (`297ae98`) |
 
 `android_kernel_common` is ACK tag `android17-6.18-2026-09_r16` (`f9eb3c39baea`) with one fix
