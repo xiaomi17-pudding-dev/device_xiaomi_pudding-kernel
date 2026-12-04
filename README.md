@@ -19,7 +19,7 @@ built against that kernel and do not load on 6.18; none of them is used here.
 ## Contents
 | Path | From | Notes |
 |---|---|---|
-| `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.18.32-android17-5-g74349981a1db-4k` |
+| `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.18.32-android17-5-g552762b0c506-4k` |
 | `dtb/NN_dtbdump_<model>.dtb` | `vendor_boot.img` | The 12 DTBs of the stock blob, one file each; `BOARD_PREBUILT_DTBIMAGE_DIR` concatenates them in name order, which gives the stock blob byte for byte |
 | `dtbo.img` | `dtbo.img` | DT table only (2 entries); AVB footer and padding removed |
 | `vendor_ramdisk/` | Built from source, placed by `generate-modules.py` | First stage and recovery modules; `modules.load`, `modules.load.recovery`, `modules.blocklist` |
@@ -56,14 +56,16 @@ Sources:
 
 | Path in the kernel platform | Repository | Branch |
 |---|---|---|
-| `common` | [android_kernel_common](https://github.com/xiaomi17-pudding-dev/android_kernel_common) | `pudding/android17-6.18` (`74349981a1db`) |
+| `common` | [android_kernel_common](https://github.com/xiaomi17-pudding-dev/android_kernel_common) | `pudding/android17-6.18` (`552762b0c506`) |
 | `vendor/qcom/sm8850` | [android_kernel_qcom_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850) | `pudding/android17-6.18-xiaomi` (`3675738f2b5f`) |
 | `vendor/qcom/sm8850-modules` | [android_kernel_qcom_sm8850-modules](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850-modules) | `pudding/android17-6.18-xiaomi` (`8dc28712e307`) |
 | `vendor/qcom/sm8850-devicetrees` | [LineageOS/android_kernel_qcom_sm8850-devicetrees](https://github.com/LineageOS/android_kernel_qcom_sm8850-devicetrees) | `lineage-24.0` (`297ae98`) |
 
-`android_kernel_common` is ACK tag `android17-6.18-2026-09_r16` (`f9eb3c39baea`) with one fix
-on top (`iommu/of`: stop parsing `iommu-addresses` when the translation fails; the CDSP
-FastRPC region of the stock device tree otherwise crashes the kernel). The two SM8850 forks
+`android_kernel_common` is ACK tag `android17-6.18-2026-09_r16` (`f9eb3c39baea`) with two fixes
+on top: `iommu/of` stops parsing `iommu-addresses` when the translation fails (the CDSP
+FastRPC region of the stock device tree otherwise crashes the kernel), and the AMBA bus gets
+system sleep callbacks (without them the CoreSight devices are marked active after a system
+resume while their clocks are off, which hangs the phone on battery). The two SM8850 forks
 are the LineageOS SM8850 kernel repositories (CodeLinaro `KERNEL.PLATFORM.5.0`) ported to
 android17-6.18, with the Xiaomi drivers of pudding on top.
 The Kleaf target is `//vendor/qcom/sm8850:pudding_perf_dist`.
