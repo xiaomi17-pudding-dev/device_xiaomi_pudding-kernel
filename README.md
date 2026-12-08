@@ -17,14 +17,14 @@ The device trees and vendor modules are taken unmodified from the official Xiaom
 Its kernel is `6.12.69-android16-6-gc8366273ff73-ab15162216-4k`, Google's GKI build of
 [ACK](https://android.googlesource.com/kernel/common) tag `android16-6.12-2026-03_r7`
 (`c8366273ff73f3794018cd64ea13cbd6f5f5286a`). The kernel here is built from the newer ACK release
-`android16-6.12-2026-09_r18` of the same KMI generation; the stock vendor modules load unchanged
+`android16-6.12-2026-09_r21` of the same KMI generation; the stock vendor modules load unchanged
 (every symbol they import exists with the same CRC), except `arm_smmu.ko`, which is built from
 source.
 
 ## Contents
 | Path | From | Notes |
 |---|---|---|
-| `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.12.92-android16-6-gea16424de190-4k` |
+| `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.12.92-android16-6-ge500ed6ab1d5-4k` |
 | `dtb/NN_dtbdump_<model>.dtb` | `vendor_boot.img` | The 12 DTBs of the stock blob, one file each; `BOARD_PREBUILT_DTBIMAGE_DIR` concatenates them in name order, which gives the stock blob byte for byte |
 | `dtbo.img` | `dtbo.img` | DT table only (2 entries); AVB footer and padding removed |
 | `vendor_ramdisk/` | `vendor_boot.img` ramdisk `lib/modules` | 462 modules; `modules.load` (first stage), `modules.load.recovery`, `modules.blocklist`; `arm_smmu.ko` is built from source |
@@ -59,7 +59,7 @@ The stock vendor modules are built against the GKI KMI of `android16-6.12-2026-0
 ## GKI kernel (built from source)
 `kernel` and `system_dlkm/*.ko` are a plain GKI build (`gki_defconfig`, no changes) of
 [kernel/common](https://android.googlesource.com/kernel/common) tag
-`android16-6.12-2026-09_r18` (`ea16424de190`), the newest android16-6.12 release.
+`android16-6.12-2026-09_r21` (`e500ed6ab1d5`), the newest android16-6.12 release.
 
 Before moving to another tag, check that every symbol the stock vendor modules import
 (`modprobe --dump-modversions`) is in the new `kernel_aarch64_Module.symvers` with the same CRC.
@@ -72,7 +72,7 @@ local manifest:
 <manifest>
   <include name="manifests/snippets/kernel-6.12.xml" />
   <extend-project name="kernel/common" path="kernel/platform/kernel-6.12/common"
-                  revision="refs/tags/android16-6.12-2026-09_r18" />
+                  revision="refs/tags/android16-6.12-2026-09_r21" />
 </manifest>
 ```
 
