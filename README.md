@@ -4,11 +4,12 @@ Kernel prebuilts for the **Xiaomi 17** (`pudding`, Snapdragon 8 Elite Gen 5 / SM
 `canoe`), used by the `pudding` device tree. This branch carries **Linux 6.18**:
 - the GKI kernel, its GKI modules and all vendor modules, **built from source** in one build
   (see [Kernel and modules](#kernel-and-modules-built-from-source));
-- the device trees (DTB/DTBO), taken from the stock firmware.
+- the device trees (DTB/DTBO), taken from the stock firmware (the DTBs with one fixup for 6.18).
 
 ## Source firmware
-The device trees and the stock module placement (`stock/`) are taken unmodified from the
-official Xiaomi fastboot ROM **HyperOS OS3.0.335.0.XPCEUXM** (EEA global, build 20260929):
+The device trees (apart from the DTB fixup listed under [Contents](#contents)) and the stock
+module placement (`stock/`) are taken from the official Xiaomi fastboot ROM
+**HyperOS OS3.0.335.0.XPCEUXM** (EEA global, build 20260929):
 
 `pudding_eea_global_images_OS3.0.335.0.XPCEUXM_20260929.0000.00_17.0_eea_af0aef5577.tgz`
 (sha256 `cc9129729b64e46cfc245c4dc20d8ec25887feae7bc61e89b256393fa7124fa8`)
@@ -20,7 +21,7 @@ built against that kernel and do not load on 6.18; none of them is used here.
 | Path | From | Notes |
 |---|---|---|
 | `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.18.32-android17-5-g552762b0c506-4k` |
-| `dtb/NN_dtbdump_<model>.dtb` | `vendor_boot.img` | The 12 DTBs of the stock blob, one file each; `BOARD_PREBUILT_DTBIMAGE_DIR` concatenates them in name order, which gives the stock blob byte for byte |
+| `dtb/NN_dtbdump_<model>.dtb` | `vendor_boot.img` | The 12 DTBs of the stock blob, one file each; `BOARD_PREBUILT_DTBIMAGE_DIR` concatenates them in name order. `extract-files.sh` sets `arm,max-msg-size = <128>` on `qcom,cpucp-scmi` in each: Linux 6.18 limits an SCMI mailbox channel to 104 bytes without it, and the CPUCP vendor protocol uses 128-byte messages |
 | `dtbo.img` | `dtbo.img` | DT table only (2 entries); AVB footer and padding removed |
 | `vendor_ramdisk/` | Built from source, placed by `generate-modules.py` | First stage and recovery modules; `modules.load`, `modules.load.recovery`, `modules.blocklist` |
 | `vendor_dlkm/` | Built from source, placed by `generate-modules.py` | `modules.load`, `modules.blocklist`, `system_dlkm.modules.blocklist` |
@@ -159,7 +160,7 @@ them regenerated.
 `vendor_boot.img` and `dtbo.img` anywhere below the dump, the `vendor_dlkm` partition
 extracted as `<dump>/vendor_dlkm` (`lpunpack` for `super.img`, `fsck.erofs --extract` for
 the partition). Run it from the synced Android tree (it uses AOSP
-`system/tools/mkbootimg/unpack_bootimg.py`; needs `python3`, `lz4` and `cpio`):
+`system/tools/mkbootimg/unpack_bootimg.py`; needs `python3`, `lz4`, `cpio` and `fdtput`):
 
 ```bash
 cd device/xiaomi/pudding-kernel

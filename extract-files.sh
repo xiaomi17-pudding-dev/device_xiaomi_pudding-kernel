@@ -6,7 +6,8 @@
 # Extract the stock vendor kernel prebuilts of the Xiaomi 17 (pudding) from an
 # unpacked fastboot ROM:
 #   dtb/NN_dtbdump_*.dtb     the DTBs of vendor_boot.img, one file each (the build
-#                            concatenates them again in name order)
+#                            concatenates them again in name order), with the fixups
+#                            Linux 6.18 needs
 #   dtbo.img                 dtbo.img without its AVB footer and padding
 #   stock/vendor_ramdisk/    names of the vendor_boot.img ramdisk modules, its load lists
 #   stock/vendor_dlkm/       names of the vendor_dlkm partition modules, its load lists
@@ -16,8 +17,9 @@
 # Usage: ./extract-files.sh <dump>
 #   <dump> holds vendor_boot.img and dtbo.img (anywhere below it) and the extracted
 #   vendor_dlkm partition as <dump>/vendor_dlkm.
-# Needs python3, lz4, cpio and unpack_bootimg.py of AOSP system/tools/mkbootimg (found
-# in the Android source tree this repo is synced into, or set UNPACK_BOOTIMG).
+# Needs python3, lz4, cpio, fdtput (device-tree-compiler) and unpack_bootimg.py of AOSP
+# system/tools/mkbootimg (found in the Android source tree this repo is synced into, or set
+# UNPACK_BOOTIMG).
 
 set -e
 
@@ -99,6 +101,15 @@ cat "${MY_DIR}"/dtb/*.dtb | cmp -s - "${TMP_DIR}/vendor_boot/dtb" || {
     echo "dtb/*.dtb do not concatenate to the stock DTB blob" >&2
     exit 1
 }
+
+### DTB fixups for Linux 6.18 (the stock DTBs were made for 6.12)
+# qcom,cpucp-scmi: the Qualcomm SCMI vendor protocol of the CPUCP exchanges 128-byte
+# messages, but 6.18 limits an SCMI mailbox channel to 104 bytes unless the transport
+# node sets arm,max-msg-size (6.12 allowed 128). The CPUCP shared memory is 0x200 bytes.
+for dtb in "${MY_DIR}"/dtb/*.dtb; do
+    fdtput -t u "${dtb}" /soc/qcom,cpucp-scmi arm,max-msg-size 128
+done
+echo "  - dtb/: arm,max-msg-size = <128> on qcom,cpucp-scmi"
 
 ### DTBO: keep the DT table only (total_size in its header)
 python3 - "$(find_image dtbo.img)" "${MY_DIR}/dtbo.img" << 'EOF'
