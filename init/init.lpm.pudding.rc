@@ -1,0 +1,18 @@
+# Low power modes
+#
+# Linux 6.18: when the processor-wide power collapse (cluster-pd2 state D0, PSCI 0x0200c354) is
+# entered from runtime idle and only the CPU timer can end it, the processor sometimes never wakes
+# up and the watchdog resets the phone. Keep that state out of runtime idle. System suspend still
+# enters it (the CPU timers are stopped there and interrupts wake the SoC), so the SoC keeps its
+# deepest sleep in standby. CPU power collapse and cluster retention stay enabled.
+# qcom_lpm keeps all low power modes off until init.kernel.post_boot enables them after boot,
+# so the write after boot_completed is in place before the first entry.
+
+on boot
+    write /sys/devices/system/cpu/qcom_lpm/cluster-pd2/D0/disable 1
+
+on charger
+    write /sys/devices/system/cpu/qcom_lpm/cluster-pd2/D0/disable 1
+
+on property:sys.boot_completed=1
+    write /sys/devices/system/cpu/qcom_lpm/cluster-pd2/D0/disable 1

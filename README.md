@@ -28,6 +28,7 @@ built against that kernel and do not load on 6.18; none of them is used here.
 | `system_dlkm/` | Built from source | The GKI modules of the build's `system_dlkm` image, with its `modules.load` |
 | `stock/` | `vendor_boot.img` ramdisk, `vendor_dlkm` partition | Names of the stock modules (`modules.txt`) and the stock load lists and blocklists, input of `generate-modules.py` |
 | `kernel-headers/` | Kernel sources, see below | Installed kernel UAPI headers for the Qualcomm HALs built from source |
+| `pudding-kernel.mk`, `Android.bp`, `init/` | This repo | Product settings that belong to this kernel, see [Low power modes](#low-power-modes) |
 
 Generated files (`modules.dep`, `modules.alias`, `modules.softdep`, …) are not stored; the
 build regenerates them with `depmod`.
@@ -48,9 +49,20 @@ KERNEL_PREBUILT_DIR := device/xiaomi/pudding-kernel
 
 # device.mk
 PRODUCT_COPY_FILES += device/xiaomi/pudding-kernel/kernel:kernel
+$(call inherit-product-if-exists, device/xiaomi/pudding-kernel/pudding-kernel.mk)
 ```
 
 `kernel` and all `*.ko` must come from the **same** build (see below).
+
+## Low power modes
+On Linux 6.18 the processor sometimes does not wake up from the processor-wide power
+collapse (`cluster-pd2` state `D0`, PSCI `0x0200c354`) when it was entered from runtime idle
+and only the CPU timer can end it; the watchdog then resets the phone. `pudding-kernel.mk`
+installs `init.lpm.pudding.rc` (odm), which disables that state for runtime idle through
+`/sys/devices/system/cpu/qcom_lpm/cluster-pd2/D0/disable`. System suspend still enters it:
+the `qcom-cluster-lpm` governor of this kernel refuses a disabled state only in runtime idle,
+so the SoC keeps its deepest sleep in standby. CPU power collapse and cluster retention stay
+enabled.
 
 ## Kernel and modules (built from source)
 Sources:
@@ -172,5 +184,6 @@ Then run `generate-modules.py` again on the current kernel build and update the 
 name and checksum in this README.
 
 ## License
-The kernel and all modules are GPL-2.0 (sources above). `generate-modules.py` and
-`extract-files.sh` are Apache-2.0.
+The kernel and all modules are GPL-2.0 (sources above). `generate-modules.py`,
+`extract-files.sh` and the product files (`pudding-kernel.mk`, `Android.bp`, `init/`) are
+Apache-2.0.

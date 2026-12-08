@@ -1,0 +1,12 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+// Low power modes
+prebuilt_etc {
+    name: "init.lpm.pudding.rc",
+    src: "init/init.lpm.pudding.rc",
+    sub_dir: "init",
+    device_specific: true,
+}
