@@ -58,7 +58,7 @@ Sources:
 | Path in the kernel platform | Repository | Branch |
 |---|---|---|
 | `common` | [android_kernel_common](https://github.com/xiaomi17-pudding-dev/android_kernel_common) | `pudding/android17-6.18` (`552762b0c506`) |
-| `vendor/qcom/sm8850` | [android_kernel_qcom_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850) | `pudding/android17-6.18-xiaomi` (`3675738f2b5f`) |
+| `vendor/qcom/sm8850` | [android_kernel_qcom_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850) | `pudding/android17-6.18-xiaomi` (`87c7d80de493`) |
 | `vendor/qcom/sm8850-modules` | [android_kernel_qcom_sm8850-modules](https://github.com/xiaomi17-pudding-dev/android_kernel_qcom_sm8850-modules) | `pudding/android17-6.18-xiaomi` (`8dc28712e307`) |
 | `vendor/qcom/sm8850-devicetrees` | [LineageOS/android_kernel_qcom_sm8850-devicetrees](https://github.com/LineageOS/android_kernel_qcom_sm8850-devicetrees) | `lineage-24.0` (`297ae98`) |
 
@@ -66,7 +66,7 @@ Sources:
 on top: `iommu/of` stops parsing `iommu-addresses` when the translation fails (the CDSP
 FastRPC region of the stock device tree otherwise crashes the kernel), and the AMBA bus gets
 system sleep callbacks (without them the CoreSight devices are marked active after a system
-resume while their clocks are off, which hangs the phone on battery). The two SM8850 forks
+resume while their clocks are off). The two SM8850 forks
 are the LineageOS SM8850 kernel repositories (CodeLinaro `KERNEL.PLATFORM.5.0`) ported to
 android17-6.18, with the Xiaomi drivers of pudding on top.
 The Kleaf target is `//vendor/qcom/sm8850:pudding_perf_dist`.
