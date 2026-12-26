@@ -31,6 +31,7 @@ source.
 | `vendor_dlkm/` | `vendor_dlkm` partition `lib/modules` | 403 modules; `modules.load`, `modules.blocklist`, `system_dlkm.modules.blocklist` |
 | `system_dlkm/` | Built from source; `modules.load` from the `system_dlkm` partition | 103 GKI modules, signed by the same build as `kernel` |
 | `kernel-headers/` | Kernel sources, see below | Installed kernel UAPI headers for the Qualcomm HALs built from source |
+| `kernel-headers.tar.gz` | Generated from `kernel-headers/` | Same headers archived under `usr/include/` for Soong when the ROM builds the kernel inline |
 
 Generated files (`modules.dep`, `modules.alias`, `modules.softdep`, …) are not stored; the
 build regenerates them with `depmod`.
@@ -41,32 +42,37 @@ LZ4 (legacy) ramdisks, dedicated A/B `recovery` partition.
 ## Use
 Add this repo to your local manifest (see
 [local_manifests_pudding](https://github.com/xiaomi17-pudding-dev/local_manifests_pudding))
-at `device/xiaomi/pudding-kernel`. The device tree only names the directory; the common
-tree's [`kernel/kernel-platform.mk`](https://github.com/xiaomi17-pudding-dev/device_xiaomi_sm8850-common/blob/lineage-24.0/kernel/kernel-platform.mk)
-sets up the kernel headers, `dtb/`, `dtbo.img` and the three module sets from it:
+at `device/xiaomi/pudding-kernel`. The device tree enables the LineageOS Kleaf kernel platform
+target for GKI 6.12, so the ROM build compiles the GKI kernel and `system_dlkm` modules inline.
+The common tree's [`kernel/kernel-platform.mk`](https://github.com/xiaomi17-pudding-dev/device_xiaomi_sm8850-common/blob/lineage-24.0/kernel/kernel-platform.mk)
+sets up the kernel headers, `dtb/`, `dtbo.img`, the stock vendor modules and the Qualcomm UAPI
+headers from this repository:
 
 ```make
 # BoardConfig.mk (before including BoardConfigCommon.mk)
 KERNEL_PREBUILT_DIR := device/xiaomi/pudding-kernel
-
-# device.mk
-PRODUCT_COPY_FILES += device/xiaomi/pudding-kernel/kernel:kernel
 ```
 
-The stock vendor modules are built against the GKI KMI of `android16-6.12-2026-03_r7`; `kernel` and
-`system_dlkm/` must come from the **same** build (see below).
+The inline build uses `kernel-headers.tar.gz` when `TARGET_PREBUILT_KERNEL_HEADERS` points to it,
+so Soong exports the combined Qualcomm UAPI headers to the HALs built from source. The saved
+`kernel` and `system_dlkm/` files remain the previous prebuilt snapshot and are not used by the
+inline build. The stock vendor modules were built against the GKI KMI of
+`android16-6.12-2026-03_r7`, and load on the pinned r21 kernel of the same KMI generation. For a
+prebuilt fallback, `kernel` and `system_dlkm/` must come from the **same** build (see below).
 
 ## GKI kernel (built from source)
 `kernel` and `system_dlkm/*.ko` are a plain GKI build (`gki_defconfig`, no changes) of
 [kernel/common](https://android.googlesource.com/kernel/common) tag
-`android16-6.12-2026-09_r21` (`e500ed6ab1d5`), the newest android16-6.12 release.
+`android16-6.12-2026-09_r21` (`e500ed6ab1d5`), the pinned android16-6.12 release used for these
+saved artifacts.
 
 Before moving to another tag, check that every symbol the stock vendor modules import
 (`modprobe --dump-modversions`) is in the new `kernel_aarch64_Module.symvers` with the same CRC.
 
-In a LineageOS or PixelOS tree the Kleaf kernel platform comes from the manifest snippet
-`snippets/kernel-6.12.xml` (`kernel/platform/kernel-6.12`). Pin `kernel/common` to the tag in a
-local manifest:
+The device's public local manifest embeds the `kernel/platform/kernel-6.12` projects from
+LineageOS `snippets/kernel-6.12.xml` and pins `kernel/common` to the tag above, so all three ROM
+builds use the same kernel source. For a separate manual build or another tree, add the snippet
+and the matching tag pin to a local manifest:
 
 ```xml
 <manifest>
@@ -76,7 +82,8 @@ local manifest:
 </manifest>
 ```
 
-Then build (from the top of the Android tree) and copy:
+Then build (from the top of the Android tree) and copy the result only when updating the saved
+prebuilt artifacts:
 
 ```bash
 python3 vendor/lineage/build/tools/kernel_kleaf_manifest.py 6.12 > /tmp/kernel-manifest.xml
@@ -150,7 +157,16 @@ cp -a usr/include/. kernel-headers/   # keep kernel-headers/Makefile
 The LineageOS rule only tracks `Makefile`, `include/` and `arch/` of `TARGET_KERNEL_SOURCE`,
 so after updating the headers remove
 `out/soong/.intermediates/vendor/lineage/build/soong/generated_kernel_includes` once to have
-them regenerated.
+them regenerated. The inline kernel build also uses the combined headers in Soong's archive
+layout; from this repository's root, regenerate `kernel-headers.tar.gz` after changing
+`kernel-headers/`:
+
+```bash
+tar --directory=kernel-headers --exclude=./Makefile --sort=name --mtime='@0' \
+    --owner=0 --group=0 --numeric-owner \
+    --transform='s,^\.$,usr/include/,' --transform='s,^\./,usr/include/,' \
+    --create --file=- . | gzip -n > kernel-headers.tar.gz
+```
 
 ## Updating to a new firmware
 `extract-files.sh` recreates `dtb/`, `dtbo.img`, `vendor_ramdisk/` and `vendor_dlkm/` from an
