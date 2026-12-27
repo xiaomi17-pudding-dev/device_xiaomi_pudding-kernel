@@ -8,18 +8,17 @@ Kernel prebuilts for the **Xiaomi 17** (`pudding`, Snapdragon 8 Elite Gen 5 / SM
   (built from source, see [arm_smmu](#arm_smmu-built-from-source)).
 
 ## Source firmware
-The device trees and vendor modules are taken unmodified from the official Xiaomi fastboot ROM
-**HyperOS OS3.0.335.0.XPCEUXM** (EEA global, build 20260929):
+The device trees and stock vendor modules are taken from the official Xiaomi fastboot ROM
+**HyperOS OS4.0.4.0.XPCEUXM** (EEA global, build 20261203):
 
-`pudding_eea_global_images_OS3.0.335.0.XPCEUXM_20260929.0000.00_17.0_eea_af0aef5577.tgz`
-(sha256 `cc9129729b64e46cfc245c4dc20d8ec25887feae7bc61e89b256393fa7124fa8`)
+`pudding_eea_global_images_OS4.0.4.0.XPCEUXM_20261203.0000.00_17.0_eea_018d91ac6a.tgz`
+(sha256 `fda5be342d4093515f952fba9f3a8137838462695e12af9ab702b4af2c248dad`)
 
-Its kernel is `6.12.69-android16-6-gc8366273ff73-ab15162216-4k`, Google's GKI build of
-[ACK](https://android.googlesource.com/kernel/common) tag `android16-6.12-2026-03_r7`
-(`c8366273ff73f3794018cd64ea13cbd6f5f5286a`). The kernel here is built from the newer ACK release
-`android16-6.12-2026-09_r21` of the same KMI generation; the stock vendor modules load unchanged
-(every symbol they import exists with the same CRC), except `arm_smmu.ko`, which is built from
-source.
+Its stock kernel is `6.12.69-android16-6-g0a1dc0413ec7-ab16271006-4k` (KMI generation
+`android16-6.12`). The kernel here is built from the pinned ACK release
+`android16-6.12-2026-09_r21`. The OS4 module set, with `arm_smmu.ko` built from source, passed
+KMI validation against that build: 871 modules, 47,872 imports, no missing symbols or CRC
+mismatches.
 
 ## Contents
 | Path | From | Notes |
@@ -27,8 +26,8 @@ source.
 | `kernel` | Built from source | Uncompressed ARM64 `Image`, 4K pages: `6.12.92-android16-6-ge500ed6ab1d5-4k` |
 | `dtb/NN_dtbdump_<model>.dtb` | `vendor_boot.img` | The 12 DTBs of the stock blob, one file each; `BOARD_PREBUILT_DTBIMAGE_DIR` concatenates them in name order, which gives the stock blob byte for byte |
 | `dtbo.img` | `dtbo.img` | DT table only (2 entries); AVB footer and padding removed |
-| `vendor_ramdisk/` | `vendor_boot.img` ramdisk `lib/modules` | 462 modules; `modules.load` (first stage), `modules.load.recovery`, `modules.blocklist`; `arm_smmu.ko` is built from source |
-| `vendor_dlkm/` | `vendor_dlkm` partition `lib/modules` | 403 modules; `modules.load`, `modules.blocklist`, `system_dlkm.modules.blocklist` |
+| `vendor_ramdisk/` | `vendor_boot.img` ramdisk `lib/modules` | 467 modules; `modules.load` (first stage), `modules.load.recovery`, `modules.blocklist`; `arm_smmu.ko` is built from source |
+| `vendor_dlkm/` | `vendor_dlkm` partition `lib/modules` | 404 modules; `modules.load`, `modules.blocklist`, `system_dlkm.modules.blocklist` |
 | `system_dlkm/` | Built from source; `modules.load` from the `system_dlkm` partition | 103 GKI modules, signed by the same build as `kernel` |
 | `kernel-headers/` | Kernel sources, see below | Installed kernel UAPI headers for the Qualcomm HALs built from source |
 | `kernel-headers.tar.gz` | Generated from `kernel-headers/` | Same headers archived under `usr/include/` for Soong when the ROM builds the kernel inline |
@@ -56,9 +55,9 @@ KERNEL_PREBUILT_DIR := device/xiaomi/pudding-kernel
 The inline build uses `kernel-headers.tar.gz` when `TARGET_PREBUILT_KERNEL_HEADERS` points to it,
 so Soong exports the combined Qualcomm UAPI headers to the HALs built from source. The saved
 `kernel` and `system_dlkm/` files remain the previous prebuilt snapshot and are not used by the
-inline build. The stock vendor modules were built against the GKI KMI of
-`android16-6.12-2026-03_r7`, and load on the pinned r21 kernel of the same KMI generation. For a
-prebuilt fallback, `kernel` and `system_dlkm/` must come from the **same** build (see below).
+inline build. The stock OS4 vendor modules use the `android16-6.12` KMI and load on the pinned
+r21 kernel. For a prebuilt fallback, `kernel` and `system_dlkm/` must come from the **same** build
+(see below).
 
 ## GKI kernel (built from source)
 `kernel` and `system_dlkm/*.ko` are a plain GKI build (`gki_defconfig`, no changes) of
@@ -136,7 +135,7 @@ order (later sources replace earlier files of the same name):
 
 | Source | Revision | Part |
 |---|---|---|
-| [kernel/common](https://android.googlesource.com/kernel/common) | `android16-6.12-2026-03_r7` (`c8366273ff73`), the source of the stock GKI kernel | `make ARCH=arm64 headers_install` (980 files) |
+| [kernel/common](https://android.googlesource.com/kernel/common) | `android16-6.12-2026-03_r7` (`c8366273ff73`), the ACK snapshot used for this header bundle | `make ARCH=arm64 headers_install` (980 files) |
 | [android_kernel_xiaomi_sm8850](https://github.com/xiaomi17-pudding-dev/android_kernel_xiaomi_sm8850) | `popsicle-w-oss` (`45705be1220b`), Xiaomi's msm kernel | `include/uapi` (19 files) |
 | [LineageOS/android_kernel_qcom_sm8850-modules](https://github.com/LineageOS/android_kernel_qcom_sm8850-modules) | `lineage-24.0` (`f2ecb6a09ea5`) | every `*/include/uapi` directory (61 files) |
 
@@ -182,9 +181,11 @@ git status   # review: dtb/, dtbo.img and the module directories
 ```
 
 Then update the firmware name and checksum in this README. If the stock kernel version changed,
-rebuild `kernel` and `system_dlkm/` from the new tag (see above; the vendor modules need that
-KMI) and take `system_dlkm/modules.load` from the new `system_dlkm` partition; update the
-kernel headers if needed.
+check the vendor modules against the current GKI `Module.symvers` before changing ACK tags; the
+stock release string does not necessarily identify an exact public tag. Rebuild `kernel` and
+`system_dlkm/` only if a different compatible tag is needed, and take
+`system_dlkm/modules.load` from the new partition if it changed. Update kernel headers only if the
+Qualcomm UAPI changed.
 
 ## License
 The kernel and GKI modules are GPL-2.0 (ACK). Vendor modules are distributed as shipped by
